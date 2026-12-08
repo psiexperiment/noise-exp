@@ -5,10 +5,24 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      upstream:
+        description: 'psiexperiment and cftscal to test against: main (from GitHub) or release (from PyPI)'
+        type: choice
+        options: [main, release]
+        default: main
+  # Called by publish-to-pypi.yml with upstream: release, so a package is
+  # only published if it works with the psiexperiment and cftscal users
+  # will get.
+  workflow_call:
+    inputs:
+      upstream:
+        type: string
+        default: main
 
 jobs:
   test:
-    name: Tests (${{ matrix.os }})
+    name: Tests (${{ matrix.os }}, upstream ${{ inputs.upstream || 'main' }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -39,10 +53,17 @@ jobs:
       # fixed token values in the context). Installing them first means
       # installing noise-exp below finds them already satisfied.
       - name: Install psiexperiment and cftscal from main
+        if: (inputs.upstream || 'main') == 'main'
         run: |
           python -m pip install --upgrade pip
           python -m pip install "psiexperiment[soundcard,zarr] @ git+https://github.com/psiexperiment/psiexperiment.git@main"
           python -m pip install "cftscal @ git+https://github.com/psiexperiment/cftscal.git@main"
+
+      - name: Install psiexperiment and cftscal from PyPI
+        if: inputs.upstream == 'release'
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "psiexperiment[soundcard,zarr]" cftscal
 
       # Nothing names a Qt binding: enaml and qtpy leave the choice to the
       # user. PySide6 is the one used in development (as in cftscal's tests).
